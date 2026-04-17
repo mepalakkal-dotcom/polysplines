@@ -1,0 +1,64 @@
+name: Build Blender Add-on (Windows)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+
+      - name: Download SurfLab source
+        shell: pwsh
+        run: |
+          curl -L -o source.zip "https://bitbucket.org/surflab/polyhedral_splines/get/master.zip"
+          Expand-Archive source.zip -DestinationPath .
+          $folder = Get-ChildItem -Directory | Where-Object { $_.Name -like "surflab-*" } | Select-Object -First 1
+          Rename-Item $folder.FullName "polyhedral_splines_source"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build tools
+        shell: pwsh
+        run: python -m pip install scikit-build-core pybind11 cmake ninja
+
+      - name: Build the library
+        shell: pwsh
+        run: python -m pip install ./polyhedral_splines_source --no-build-isolation
+
+      - name: Find the built .pyd file
+        id: find
+        shell: pwsh
+        run: |
+          $site = python -c "import site; print(site.getsitepackages()[0])"
+          $pyd = Get-ChildItem "$site" -Recurse -Filter "polyhedral_net_splines*.pyd" | Select-Object -First 1
+          if (-not $pyd) { Write-Error "Build failed - .pyd not found"; exit 1 }
+          echo "PYD=$($pyd.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Checkout this repo
+        uses: actions/checkout@v4
+        with:
+          path: addon_source
+
+      - name: Assemble the final add-on zip
+        shell: pwsh
+        run: |
+          $dest = "pns_exporter_windows"
+          $lib = Join-Path $dest "lib"
+          Copy-Item -Recurse addon_source/pns_exporter $dest
+          New-Item -ItemType Directory -Force -Path $lib | Out-Null
+          Copy-Item "${{ steps.find.outputs.PYD }}" $lib
+          $dll = Get-ChildItem . -Recurse -Filter "OpenMeshCore*.dll" | Select-Object -First 1
+          if ($dll) { Copy-Item $dll.FullName $lib }
+          Compress-Archive -Path $dest -DestinationPath pns_exporter_windows.zip
+
+      - name: Upload add-on
+        uses: actions/upload-artifact@v4
+        with:
+          name: pns_exporter_windows
+          path: pns_exporter_windows.zip
+          retention-days: 90
