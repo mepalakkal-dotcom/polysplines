@@ -44,10 +44,6 @@ jobs:
         with:
           path: addon_source
 
-      - name: Show repo structure
-        shell: pwsh
-        run: Get-ChildItem -Recurse addon_source | Select-Object FullName
-
       - name: Assemble the final add-on zip
         shell: pwsh
         run: |
@@ -55,7 +51,7 @@ jobs:
           $lib = Join-Path $dest "lib"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
           New-Item -ItemType Directory -Force -Path $lib | Out-Null
-          Copy-Item addon_source/pns_exporter/* $dest -Recurse -Force
+          Copy-Item addon_source/github_repo/pns_exporter/* $dest -Recurse -Force
           Copy-Item "${{ steps.find.outputs.PYD }}" $lib
           $dll = Get-ChildItem . -Recurse -Filter "OpenMeshCore*.dll" | Select-Object -First 1
           if ($dll) { Copy-Item $dll.FullName $lib }
