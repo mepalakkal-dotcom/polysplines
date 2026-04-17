@@ -14,6 +14,10 @@ _lib = os.path.join(os.path.dirname(__file__), "lib")
 if _lib not in sys.path:
     sys.path.insert(0, _lib)
 
+# Windows requires this so the .pyd can find its DLL dependencies
+if os.path.isdir(_lib) and hasattr(os, "add_dll_directory"):
+    os.add_dll_directory(_lib)
+
 if "bpy" in dir():
     import importlib
     from . import mesh_utils, operators, preview, ui
